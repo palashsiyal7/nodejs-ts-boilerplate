@@ -24,27 +24,54 @@ class Config {
   private loadAndValidateConfig(): AppConfig {
     const environment = process.env.NODE_ENV || "development";
 
-    // 1. Load environment file from one level up and using __dirname
+    // 1. Load environment file from known locations (root, src, dist)
     const envFile = `.env.${environment}`;
-    const envPath = path.join(__dirname, "..", envFile);
-    if (!fs.existsSync(envPath)) {
-      throw new Error(`Environment file not found: ${envPath}`);
+    const envLookups = [
+      path.join(process.cwd(), envFile),
+      path.join(__dirname, "..", envFile),
+      path.join(__dirname, "..", "..", envFile),
+    ];
+    const envPath = envLookups.find((lookupPath) => fs.existsSync(lookupPath));
+    if (!envPath) {
+      throw new Error(
+        `Environment file not found. Looked for ${envFile} in: ${envLookups.join(
+          ", ",
+        )}`,
+      );
     }
     dotenv.config({ path: envPath });
 
-    // 2. Load config file based on environment
-    const configFile = path.join(__dirname, `config.${environment}.json`);
-
-    if (!fs.existsSync(configFile)) {
-      throw new Error(`Config file not found: ${configFile}`);
+    // 2. Load config file based on environment (support src, dist, root)
+    const configFileName = `config.${environment}.json`;
+    const configLookups = [
+      path.join(process.cwd(), configFileName),
+      path.join(process.cwd(), "src", "configs", configFileName),
+      path.join(__dirname, configFileName),
+    ];
+    const configFile = configLookups.find((lookupPath) =>
+      fs.existsSync(lookupPath),
+    );
+    if (!configFile) {
+      throw new Error(
+        `Config file not found. Looked for ${configFileName} in: ${configLookups.join(
+          ", ",
+        )}`,
+      );
     }
 
     let configFromFile: Record<string, unknown> = JSON.parse(
       fs.readFileSync(configFile, "utf-8"),
     );
 
-    const sharedConfigFile = path.join(__dirname, "config.shared.json");
-    if (fs.existsSync(sharedConfigFile)) {
+    const sharedConfigLookups = [
+      path.join(process.cwd(), "config.shared.json"),
+      path.join(process.cwd(), "src", "configs", "config.shared.json"),
+      path.join(__dirname, "config.shared.json"),
+    ];
+    const sharedConfigFile = sharedConfigLookups.find((lookupPath) =>
+      fs.existsSync(lookupPath),
+    );
+    if (sharedConfigFile) {
       const sharedConfig = JSON.parse(
         fs.readFileSync(sharedConfigFile, "utf-8"),
       );

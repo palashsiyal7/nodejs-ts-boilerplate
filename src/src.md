@@ -30,6 +30,10 @@ The `src` folder is the central hub containing the essential source code that de
        * `cache`
     * [libraries.md](/src/libraries/libraries.md) - Detailed instructions and documentation for the `libraries` folder.
 
+* **interfaces/**
+    * Houses shared TypeScript contracts (`BaseEntity`, `PaginatedQuery`, `DomainServiceContract`, etc.) that every domain can extend to keep APIs and DTOs consistent.
+    * [interfaces.md](/src/interfaces/interfaces.md) - Examples and guidance for wiring domain services into the shared contracts.
+
 * **middlewares/**
     * Contains Express middleware functions responsible for common pre-processing and post-processing tasks for your requests. Examples include:
         * Authentication and authorization checks

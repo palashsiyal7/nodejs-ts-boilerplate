@@ -1,15 +1,23 @@
 import logger from "../../libraries/log/logger";
 import ProductModel, { ProductDocument } from "./schema";
 import { AppError } from "../../libraries/error-handling/AppError";
+import { DomainServiceContract } from "../../interfaces";
 
 const model = "product";
 
-interface ProductInput {
+interface ProductInput extends Record<string, unknown> {
   name: string;
   description?: string;
   price: number;
   inStock?: boolean;
 }
+
+type ProductServiceContract = DomainServiceContract<
+  ProductDocument,
+  ProductInput,
+  Partial<ProductInput>,
+  Record<string, unknown>
+>;
 
 const create = async (data: ProductInput): Promise<ProductDocument> => {
   try {
@@ -86,4 +94,13 @@ const deleteById = async (id: string): Promise<boolean> => {
   }
 };
 
-export { create, search, getById, updateById, deleteById };
+const productService: ProductServiceContract = {
+  create,
+  search,
+  getById,
+  updateById,
+  deleteById,
+};
+
+export { create, search, getById, updateById, deleteById, productService };
+export type { ProductInput, ProductServiceContract };

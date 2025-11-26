@@ -3,6 +3,10 @@ import "winston-daily-rotate-file";
 import { retrieveRequestId } from "../../middlewares/request-context";
 
 const LOG_DIR = "logs";
+const isProduction = process.env.NODE_ENV === "production";
+// Keep dev machines tidy by trimming logs after a single day.
+const logRetention = isProduction ? "14d" : "1d";
+const defaultDatePattern = isProduction ? "YYYY-MM-DD-HH" : "YYYY-MM-DD";
 
 class LogManager {
   private static instance: LogManager;
@@ -27,18 +31,28 @@ class LogManager {
         })(),
       ),
       transports: [
-        new transports.File({
-          filename: `${LOG_DIR}/error.log`,
+        new transports.DailyRotateFile({
           level: "error",
+          filename: `${LOG_DIR}/error-%DATE%.log`,
+          datePattern: defaultDatePattern,
+          zippedArchive: true,
+          maxSize: "10m",
+          maxFiles: logRetention,
         }),
-        new transports.File({ filename: `${LOG_DIR}/combined.log` }),
+        new transports.DailyRotateFile({
+          filename: `${LOG_DIR}/combined-%DATE%.log`,
+          datePattern: defaultDatePattern,
+          zippedArchive: true,
+          maxSize: "20m",
+          maxFiles: logRetention,
+        }),
         new transports.DailyRotateFile({
           level: "info",
           filename: `${LOG_DIR}/application-%DATE%.log`,
-          datePattern: "YYYY-MM-DD-HH",
+          datePattern: defaultDatePattern,
           zippedArchive: true,
           maxSize: "20m",
-          maxFiles: "14d",
+          maxFiles: logRetention,
         }),
       ],
     });

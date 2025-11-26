@@ -6,7 +6,7 @@ import schema from "./config.schema";
 
 export interface AppConfig {
   NODE_ENV: string;
-  MONGODB_URI: string;
+  DATABASE_URL: string;
   RATE: number;
   PORT: number;
 }

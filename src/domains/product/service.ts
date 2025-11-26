@@ -1,5 +1,6 @@
+import { Prisma, Product } from "@prisma/client";
 import logger from "../../libraries/log/logger";
-import ProductModel, { ProductDocument } from "./schema";
+import { prisma } from "../../libraries/db";
 import { AppError } from "../../libraries/error-handling/AppError";
 import { DomainServiceContract } from "../../interfaces";
 
@@ -12,21 +13,62 @@ interface ProductInput extends Record<string, unknown> {
   inStock?: boolean;
 }
 
+type ProductEntity = Omit<Product, "price"> & { price: number };
+
 type ProductServiceContract = DomainServiceContract<
-  ProductDocument,
+  ProductEntity,
   ProductInput,
   Partial<ProductInput>,
   Record<string, unknown>
 >;
 
-const create = async (data: ProductInput): Promise<ProductDocument> => {
+const toDecimal = (value: number): Prisma.Decimal =>
+  new Prisma.Decimal(value);
+
+const mapProduct = (product: Product): ProductEntity => ({
+  ...product,
+  price: Number(product.price),
+});
+
+const buildProductUpdatePayload = (
+  data: Partial<ProductInput>,
+): Prisma.ProductUpdateInput => {
+  const payload: Prisma.ProductUpdateInput = {};
+  if (data.name !== undefined) {
+    payload.name = data.name;
+  }
+  if (data.description !== undefined) {
+    payload.description = data.description;
+  }
+  if (data.price !== undefined) {
+    payload.price = toDecimal(data.price);
+  }
+  if (data.inStock !== undefined) {
+    payload.inStock = data.inStock;
+  }
+  return payload;
+};
+
+const isRecordNotFound = (error: unknown): boolean =>
+  typeof error === "object" &&
+  error !== null &&
+  "code" in error &&
+  (error as { code: string }).code === "P2025";
+
+const create = async (data: ProductInput): Promise<ProductEntity> => {
   try {
-    const item = new ProductModel(data);
-    const saved = await item.save();
-    logger.info(`create(): ${model} created`, {
-      id: saved._id,
+    const saved = await prisma.product.create({
+      data: {
+        name: data.name,
+        description: data.description,
+        inStock: data.inStock ?? true,
+        price: toDecimal(data.price),
+      },
     });
-    return saved;
+    logger.info(`create(): ${model} created`, {
+      id: saved.id,
+    });
+    return mapProduct(saved);
   } catch (error: any) {
     logger.error(`create(): Failed to create ${model}`, error);
     throw new AppError(`Failed to create ${model}`, error.message);
@@ -35,34 +77,41 @@ const create = async (data: ProductInput): Promise<ProductDocument> => {
 
 const search = async (
   query: Record<string, unknown> = {},
-): Promise<ProductDocument[]> => {
+): Promise<ProductEntity[]> => {
   try {
     const keyword =
       typeof query.keyword === "string" ? (query.keyword as string) : undefined;
-    const filter: Record<string, unknown> = {};
-    if (keyword) {
-      filter.$or = [
-        { name: { $regex: keyword, $options: "i" } },
-        { description: { $regex: keyword, $options: "i" } },
-      ];
-    }
-    const items = await ProductModel.find(filter);
+    const where =
+      keyword !== undefined
+        ? {
+            OR: [
+              { name: { contains: keyword, mode: "insensitive" as const } },
+              {
+                description: { contains: keyword, mode: "insensitive" as const },
+              },
+            ],
+          }
+        : undefined;
+    const items = await prisma.product.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+    });
     logger.info("search(): filter and count", {
-      filter,
+      filter: where ?? {},
       count: items.length,
     });
-    return items;
+    return items.map(mapProduct);
   } catch (error: any) {
     logger.error(`search(): Failed to search ${model}`, error);
     throw new AppError(`Failed to search ${model}`, error.message, 400);
   }
 };
 
-const getById = async (id: string): Promise<ProductDocument | null> => {
+const getById = async (id: string): Promise<ProductEntity | null> => {
   try {
-    const item = await ProductModel.findById(id);
+    const item = await prisma.product.findUnique({ where: { id } });
     logger.info(`getById(): ${model} fetched`, { id });
-    return item;
+    return item ? mapProduct(item) : null;
   } catch (error: any) {
     logger.error(`getById(): Failed to get ${model}`, error);
     throw new AppError(`Failed to get ${model}`, error.message);
@@ -72,12 +121,18 @@ const getById = async (id: string): Promise<ProductDocument | null> => {
 const updateById = async (
   id: string,
   data: Partial<ProductInput>,
-): Promise<ProductDocument | null> => {
+): Promise<ProductEntity | null> => {
   try {
-    const item = await ProductModel.findByIdAndUpdate(id, data, { new: true });
+    const item = await prisma.product.update({
+      where: { id },
+      data: buildProductUpdatePayload(data),
+    });
     logger.info(`updateById(): ${model} updated`, { id });
-    return item;
+    return mapProduct(item);
   } catch (error: any) {
+    if (isRecordNotFound(error)) {
+      return null;
+    }
     logger.error(`updateById(): Failed to update ${model}`, error);
     throw new AppError(`Failed to update ${model}`, error.message);
   }
@@ -85,10 +140,15 @@ const updateById = async (
 
 const deleteById = async (id: string): Promise<boolean> => {
   try {
-    await ProductModel.findByIdAndDelete(id);
+    await prisma.product.delete({
+      where: { id },
+    });
     logger.info(`deleteById(): ${model} deleted`, { id });
     return true;
   } catch (error: any) {
+    if (isRecordNotFound(error)) {
+      return false;
+    }
     logger.error(`deleteById(): Failed to delete ${model}`, error);
     throw new AppError(`Failed to delete ${model}`, error.message);
   }

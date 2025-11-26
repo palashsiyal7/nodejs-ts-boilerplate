@@ -7,7 +7,7 @@ and service methods without forcing domains into a rigid structure.
 
 ## Available helpers
 
-- `BaseEntity` – canonical Mongo document shape (`_id`, `createdAt`, `updatedAt`)
+- `BaseEntity` – canonical entity shape (`id`, `createdAt`, `updatedAt`)
 - `BaseAuditFields` – optional metadata for who/what changed an entity
 - `PaginatedQuery` / `PaginatedResult<T>` – request/response helpers for list
   endpoints
@@ -20,8 +20,8 @@ and service methods without forcing domains into a rigid structure.
 ## Example: Product domain
 
 ```ts
+import { Product } from "@prisma/client";
 import { DomainServiceContract } from "../../interfaces";
-import ProductModel, { ProductDocument } from "./schema";
 
 interface ProductInput {
   name: string;
@@ -29,19 +29,11 @@ interface ProductInput {
 }
 
 type ProductServiceContract = DomainServiceContract<
-  ProductDocument,
+  Product,
   ProductInput,
   Partial<ProductInput>,
   Record<string, unknown>
 >;
-
-const productService: ProductServiceContract = {
-  create,
-  search,
-  getById,
-  updateById,
-  deleteById,
-};
 ```
 
 Each domain can tailor the generics to its own models while still presenting the

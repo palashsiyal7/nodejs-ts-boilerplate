@@ -1,19 +1,21 @@
 const { beforeAll, afterAll } = require("@jest/globals");
-const mongoose = require("mongoose");
-const { connectWithMongoDb, disconnectWithMongoDb } = require("../src/libraries/db");
+const {
+  connectWithDatabase,
+  disconnectFromDatabase,
+  prisma,
+} = require("../src/libraries/db");
 
 beforeAll(async () => {
-  await connectWithMongoDb();
+  await connectWithDatabase();
 });
 
 afterAll(async () => {
-  await disconnectWithMongoDb();
+  await disconnectFromDatabase();
 });
 
-// test mongoose connection is open
-
-describe("Mongoose connection", () => {
-  it("should be open", () => {
-    expect(mongoose.connection.readyState).toBe(1);
+describe("Prisma connection", () => {
+  it("responds to a basic query", async () => {
+    const result = await prisma.$queryRaw`SELECT 1`;
+    expect(result).toBeDefined();
   });
 });

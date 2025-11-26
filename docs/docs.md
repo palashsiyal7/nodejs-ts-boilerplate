@@ -45,3 +45,21 @@ docs/
       testing-workflows.md
   ...
 ```
+
+## Local Postgres Quickstart
+
+Need PostgreSQL for local development? Follow these steps to make the backend happy with the new `DATABASE_URL` setting:
+
+1. Install Postgres (macOS example): `brew install postgresql@16 && brew services start postgresql@16`.
+2. Create a database: `createdb zahoot3_dev` and optionally a dedicated user: `createuser --pwprompt zahoot3_app`.
+3. Drop the resulting connection string into your `.env.development` file:
+   ```
+   DATABASE_URL="postgresql://zahoot3_app:<password>@localhost:5432/zahoot3_dev"
+   ```
+4. Prefer a disposable instance? Run `npx prisma dev`, press `t` to surface the TCP URL, and reuse that string during development.
+
+Document any tweaks (ports, SSL, pooling) here so the next engineer can bootstrap in minutes.
+
+## Data Migration Notes
+
+See `docs/migration-guide.md` for the step-by-step helper that exports Mongo collections and re-imports them through Prisma using the `scripts/dev/migrate-mongo-to-postgres.ts` utility.

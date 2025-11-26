@@ -1,5 +1,5 @@
 import Joi from "joi";
-import mongoose from "mongoose";
+import { isCuid } from "../../libraries/util/id";
 
 const createSchema = Joi.object().keys({
   name: Joi.string().required(),
@@ -18,11 +18,11 @@ const updateSchema = Joi.object().keys({
 const idSchema = Joi.object().keys({
   id: Joi.string()
     .custom((value, helpers) => {
-      if (!mongoose.Types.ObjectId.isValid(value)) {
+      if (!isCuid(value)) {
         return helpers.error("any.invalid");
       }
       return value;
-    }, "ObjectId validation")
+    }, "cuid validation")
     .required(),
 });
 

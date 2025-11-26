@@ -51,3 +51,32 @@ volumes:
 
 **Important Note:**  Ensure that Nodemon or your chosen hot reloading tool is installed as a development dependency within your project.
 
+## Local Postgres via Docker Compose
+
+Need a database to back Prisma? Drop the snippet below into `docker-compose.yml` next to the app service:
+
+```yaml
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: zahoot3
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: zahoot3_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:
+```
+
+Point the backend at it via:
+
+```
+DATABASE_URL="postgresql://zahoot3:password@localhost:5432/zahoot3_dev"
+```
+
+When you only need a throwaway instance (e.g., CI), run `npx prisma dev`, press `t` to print the TCP URL, and feed that directly to `DATABASE_URL`.
+

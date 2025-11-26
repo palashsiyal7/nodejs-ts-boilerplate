@@ -8,6 +8,8 @@ const {
   deleteById,
 } = require('../../src/domains/product/service');
 
+const missingProductId = 'ckproductmissing000000000000';
+
 let app = null;
 beforeAll(async () => {
   app = await createExpressApp();
@@ -52,12 +54,12 @@ describe('Domains.Products', () => {
         });
 
         expect(response.status).toBe(201);
-        expect(response.body._id).not.toBeNull();
-        insertedIds.push(response.body._id);
+        expect(response.body.id).not.toBeNull();
+        insertedIds.push(response.body.id);
 
         // fetch product from database
         const productResponse = await request(app).get(
-          `/api/v1/products/${response.body._id}`
+          `/api/v1/products/${response.body.id}`
         );
         expect(productResponse.status).toBe(200);
         expect(productResponse.body).toEqual(response.body);
@@ -82,10 +84,10 @@ describe('Domains.Products', () => {
         const response = await request(app).get('/api/v1/products/invalid-id');
         expect(response.status).toBe(400);
       });
-      //id = 66123283c07ca0e7dcc37990
+      // Non-existent product
       it('should return status 404 if the product is not found', async () => {
         const response = await request(app).get(
-          '/api/v1/products/66123283c07ca0e7dcc37990'
+          `/api/v1/products/${missingProductId}`
         );
         expect(response.status).toBe(404);
       });
@@ -105,16 +107,15 @@ describe('Domains.Products', () => {
 
       it('should return status 404 if the product is not found', async () => {
         const response = await request(app).put(
-          '/api/v1/products/66123283c07ca0e7dcc37990'
+          `/api/v1/products/${missingProductId}`
         );
         expect(response.status).toBe(404);
       });
 
       it('should return status 400 if the request body is invalid', async () => {
         const response = await request(app)
-          .put('/api/v1/products/66123283c07ca0e7dcc37990')
+          .put(`/api/v1/products/${missingProductId}`)
           .send({
-            _id: '66123283c07ca0e7dcc37990',
             name: 'Product without price',
           });
         expect(response.status).toBe(400);
@@ -132,7 +133,7 @@ describe('Domains.Products', () => {
           });
 
         const updateResponse = await request(app)
-          .put(`/api/v1/products/${createResponse.body._id}`)
+          .put(`/api/v1/products/${createResponse.body.id}`)
           .send({
             name: 'Updated Product',
             description:
@@ -142,16 +143,16 @@ describe('Domains.Products', () => {
           });
 
         expect(updateResponse.status).toBe(200);
-        expect(updateResponse.body._id).toBe(createResponse.body._id);
+        expect(updateResponse.body.id).toBe(createResponse.body.id);
         expect(updateResponse.body.name).toBe('Updated Product');
         expect(updateResponse.body.price).toBe(29);
         expect(updateResponse.body.inStock).toBe(false);
 
-        insertedIds.push(updateResponse.body._id);
+        insertedIds.push(updateResponse.body.id);
 
         // fetch product from database via GET /products/:id
         const productResponse = await request(app).get(
-          `/api/v1/products/${createResponse.body._id}`
+          `/api/v1/products/${createResponse.body.id}`
         );
         expect(productResponse.status).toBe(200);
         expect(productResponse.body).toEqual(updateResponse.body);
@@ -183,13 +184,13 @@ describe('Domains.Products', () => {
           });
 
         const deleteResponse = await request(app).delete(
-          `/api/v1/products/${createResponse.body._id}`
+          `/api/v1/products/${createResponse.body.id}`
         );
         expect(deleteResponse.status).toBe(204);
 
         // fetch product from database via GET /products/:id
         const productResponse = await request(app).get(
-          `/api/v1/products/${createResponse.body._id}`
+          `/api/v1/products/${createResponse.body.id}`
         );
         expect(productResponse.status).toBe(404);
       });
@@ -224,7 +225,7 @@ describe('Domains.Products', () => {
     beforeAll(async () => {
       for (const product of products) {
         const createdProduct = await create(product);
-        productIds.push(createdProduct._id);
+        productIds.push(createdProduct.id);
       }
     });
 

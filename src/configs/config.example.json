@@ -1,6 +1,6 @@
 {
   "NODE_ENV": "development",
-  "MONGODB_URI": "mongodb://localhost:27017/mydatabase",
+  "DATABASE_URL": "postgresql://postgres:postgres@localhost:5432/zahoot3",
   "RATE": 40,
   "PORT": 4000
 }

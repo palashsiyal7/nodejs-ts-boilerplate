@@ -12,7 +12,10 @@ import defineRoutes from "./app";
 import { errorHandler } from "./libraries/error-handling";
 import logger from "./libraries/log/logger";
 import { addRequestIdMiddleware } from "./middlewares/request-context";
-import { connectWithMongoDb } from "./libraries/db";
+import {
+  connectWithDatabase,
+  disconnectFromDatabase,
+} from "./libraries/db";
 
 let connection: Server | undefined;
 
@@ -40,11 +43,12 @@ async function startWebServer(): Promise<Express> {
   const expressApp = createExpressApp();
   const APIAddress = await openConnection(expressApp);
   logger.info(`Server is running on ${APIAddress.address}:${APIAddress.port}`);
-  await connectWithMongoDb();
+  await connectWithDatabase();
   return expressApp;
 }
 
 async function stopWebServer(): Promise<void> {
+  await disconnectFromDatabase();
   await new Promise<void>((resolve) => {
     if (connection !== undefined) {
       connection.close(() => {

@@ -4,7 +4,7 @@
  */
 
 export interface BaseEntity {
-  _id: string;
+  id: string;
   createdAt?: Date;
   updatedAt?: Date;
 }

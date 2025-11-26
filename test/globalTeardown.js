@@ -1,4 +1,3 @@
 module.exports = async function globalTeardown() {
-  const instance = global.__MONGOINSTANCE;
-  await instance.stop();
+  // Nothing to teardown: Prisma connections are closed via Jest setup hooks.
 };

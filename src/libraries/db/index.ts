@@ -1,29 +1,30 @@
-import mongoose from "mongoose";
+import { PrismaClient } from "@prisma/client";
+import { Pool } from "pg";
+import { PrismaPg } from "@prisma/adapter-pg";
 import config from "../../configs";
 import logger from "../log/logger";
 
-const connectWithMongoDb = async (): Promise<void> => {
-  const { MONGODB_URI } = config;
+const pool = new Pool({
+  connectionString: config.DATABASE_URL,
+  max: 10,
+  idleTimeoutMillis: 10_000,
+});
 
-  logger.info("Connecting to MongoDB...");
-  mongoose.connection.once("open", () => {
-    logger.info("MongoDB connection is open");
-  });
-  mongoose.connection.on("error", (error) => {
-    logger.error("MongoDB connection error", error);
-  });
+const prisma = new PrismaClient({
+  adapter: new PrismaPg(pool),
+});
 
-  await mongoose.connect(MONGODB_URI, {
-    autoIndex: true,
-    autoCreate: true,
-  });
-  logger.info("Connected to MongoDB");
+const connectWithDatabase = async (): Promise<void> => {
+  logger.info("Connecting to PostgreSQL via Prisma...");
+  await prisma.$connect();
+  logger.info("Connected to PostgreSQL");
 };
 
-const disconnectWithMongoDb = async (): Promise<void> => {
-  logger.info("Disconnecting from MongoDB...");
-  await mongoose.disconnect();
-  logger.info("Disconnected from MongoDB");
+const disconnectFromDatabase = async (): Promise<void> => {
+  logger.info("Disconnecting Prisma/PostgreSQL...");
+  await prisma.$disconnect();
+  await pool.end();
+  logger.info("Disconnected from PostgreSQL");
 };
 
-export { connectWithMongoDb, disconnectWithMongoDb };
+export { prisma, connectWithDatabase, disconnectFromDatabase };

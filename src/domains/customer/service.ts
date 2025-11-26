@@ -1,5 +1,6 @@
+import { Customer } from "@prisma/client";
 import logger from "../../libraries/log/logger";
-import CustomerModel, { CustomerDocument } from "./schema";
+import { prisma } from "../../libraries/db";
 import { AppError } from "../../libraries/error-handling/AppError";
 
 const model = "customer";
@@ -8,12 +9,19 @@ interface CustomerInput {
   name: string;
 }
 
-const create = async (data: CustomerInput): Promise<CustomerDocument> => {
+const isRecordNotFound = (error: unknown): boolean =>
+  typeof error === "object" &&
+  error !== null &&
+  "code" in error &&
+  (error as { code: string }).code === "P2025";
+
+const create = async (data: CustomerInput): Promise<Customer> => {
   try {
-    const item = new CustomerModel(data);
-    const saved = await item.save();
+    const saved = await prisma.customer.create({
+      data: { name: data.name },
+    });
     logger.info(`create(): ${model} created`, {
-      id: saved._id,
+      id: saved.id,
     });
     return saved;
   } catch (error: any) {
@@ -24,20 +32,22 @@ const create = async (data: CustomerInput): Promise<CustomerDocument> => {
 
 const search = async (
   query: Record<string, unknown> = {},
-): Promise<CustomerDocument[]> => {
+): Promise<Customer[]> => {
   try {
     const keyword =
       typeof query.keyword === "string" ? (query.keyword as string) : undefined;
-    const filter: Record<string, unknown> = {};
-    if (keyword) {
-      filter.or = [
-        { name: { regex: keyword, options: "i" } },
-        { description: { regex: keyword, options: "i" } },
-      ];
-    }
-    const items = await CustomerModel.find(filter);
+    const where =
+      keyword !== undefined
+        ? {
+            name: { contains: keyword, mode: "insensitive" as const },
+          }
+        : undefined;
+    const items = await prisma.customer.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+    });
     logger.info("search(): filter and count", {
-      filter,
+      filter: where ?? {},
       count: items.length,
     });
     return items;
@@ -47,9 +57,9 @@ const search = async (
   }
 };
 
-const getById = async (id: string): Promise<CustomerDocument | null> => {
+const getById = async (id: string): Promise<Customer | null> => {
   try {
-    const item = await CustomerModel.findById(id);
+    const item = await prisma.customer.findUnique({ where: { id } });
     logger.info(`getById(): ${model} fetched`, { id });
     return item;
   } catch (error: any) {
@@ -61,12 +71,18 @@ const getById = async (id: string): Promise<CustomerDocument | null> => {
 const updateById = async (
   id: string,
   data: Partial<CustomerInput>,
-): Promise<CustomerDocument | null> => {
+): Promise<Customer | null> => {
   try {
-    const item = await CustomerModel.findByIdAndUpdate(id, data, { new: true });
+    const item = await prisma.customer.update({
+      where: { id },
+      data,
+    });
     logger.info(`updateById(): ${model} updated`, { id });
     return item;
   } catch (error: any) {
+    if (isRecordNotFound(error)) {
+      return null;
+    }
     logger.error(`updateById(): Failed to update ${model}`, error);
     throw new AppError(`Failed to update ${model}`, error.message);
   }
@@ -74,10 +90,13 @@ const updateById = async (
 
 const deleteById = async (id: string): Promise<boolean> => {
   try {
-    await CustomerModel.findByIdAndDelete(id);
+    await prisma.customer.delete({ where: { id } });
     logger.info(`deleteById(): ${model} deleted`, { id });
     return true;
   } catch (error: any) {
+    if (isRecordNotFound(error)) {
+      return false;
+    }
     logger.error(`deleteById(): Failed to delete ${model}`, error);
     throw new AppError(`Failed to delete ${model}`, error.message);
   }
